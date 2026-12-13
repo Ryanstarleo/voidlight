@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>VOIDLIGHT — 霓虹竞技场生存战</title>
+<meta name="description" content="VOIDLIGHT is a neon twin-stick arena survival game in your browser. Play endless mode, or take the Daily Challenge: the same seeded waves for everyone, every day.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2304060f'/%3E%3Cpolygon points='16,4 26,16 16,28 6,16' fill='none' stroke='%2322d3ee' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%2322d3ee'/%3E%3C/svg%3E">
 <style>
 html, body {
@@ -315,6 +316,7 @@ var UPGRADE_POOL = [
   }
 ];
 var BEST_KEY = "voidlight-best-score";
+var DAILY_KEY_PREFIX = "voidlight-daily-best-";
 var MUTE_KEY = "voidlight-muted";
 
 // game/src/input.js
@@ -598,6 +600,36 @@ function mulberry32(seed) {
     return ((t ^ t >>> 14) >>> 0) / 4294967296;
   };
 }
+// Daily Challenge: one seeded run per UTC day — same waves, spawns and
+// upgrade rolls for every player worldwide. Best score is kept per date.
+function dailyDateKey(now) {
+  const d = now || new Date();
+  const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(d.getUTCDate()).padStart(2, "0");
+  return `${d.getUTCFullYear()}-${mm}-${dd}`;
+}
+function dailySeedFor(dateKey) {
+  // FNV-1a hash of the date string -> stable 32-bit seed.
+  let h = 2166136261;
+  const text = `voidlight-daily-${dateKey}`;
+  for (let i = 0; i < text.length; i += 1) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+function loadDailyBest(dateKey) {
+  try {
+    return Number(localStorage.getItem(DAILY_KEY_PREFIX + dateKey) || 0) || 0;
+  } catch (err) {
+    return 0;
+  }
+}
+function saveDailyBest(dateKey, score) {
+  try {
+    localStorage.setItem(DAILY_KEY_PREFIX + dateKey, String(score));
+  } catch (err) {}
+}
 function range(rng, min, max) {
   return min + rng() * (max - min);
 }
@@ -619,17 +651,17 @@ function distance(x1, y1, x2, y2) {
 // game/src/particles.js
 function spawnExplosion(state, x, y, color, count = 18, power = 260) {
   for (let i = 0;i < count; i += 1) {
-    const angle = state.rng() * Math.PI * 2;
-    const speed = range(state.rng, power * 0.25, power);
+    const angle = state.fxRng() * Math.PI * 2;
+    const speed = range(state.fxRng, power * 0.25, power);
     state.particles.push({
       kind: "spark",
       x,
       y,
       vx: Math.cos(angle) * speed,
       vy: Math.sin(angle) * speed,
-      life: range(state.rng, 0.3, 0.7),
+      life: range(state.fxRng, 0.3, 0.7),
       maxLife: 0.7,
-      size: range(state.rng, 1.5, 3.5),
+      size: range(state.fxRng, 1.5, 3.5),
       color,
       drag: 0.92
     });
@@ -649,17 +681,17 @@ function spawnExplosion(state, x, y, color, count = 18, power = 260) {
 }
 function spawnSparks(state, x, y, color, count = 6) {
   for (let i = 0;i < count; i += 1) {
-    const angle = state.rng() * Math.PI * 2;
-    const speed = range(state.rng, 60, 220);
+    const angle = state.fxRng() * Math.PI * 2;
+    const speed = range(state.fxRng, 60, 220);
     state.particles.push({
       kind: "spark",
       x,
       y,
       vx: Math.cos(angle) * speed,
       vy: Math.sin(angle) * speed,
-      life: range(state.rng, 0.15, 0.35),
+      life: range(state.fxRng, 0.15, 0.35),
       maxLife: 0.35,
-      size: range(state.rng, 1, 2.5),
+      size: range(state.fxRng, 1, 2.5),
       color,
       drag: 0.9
     });
@@ -709,7 +741,7 @@ function updateStars(state, dt) {
     star.x += star.drift * dt;
     if (star.y > state.height + 4) {
       star.y = -4;
-      star.x = state.rng() * state.width;
+      star.x = state.fxRng() * state.width;
     }
     if (star.x > state.width + 4)
       star.x = -4;
@@ -1118,6 +1150,9 @@ function drawHud(state) {
   ctx.fillRect(dashX, dashY, dashW * Math.max(0, dashFrac), 6);
   ctx.restore();
   dimText(ctx, dashFrac >= 1 ? "DASH READY  [SPACE]" : "DASH RECHARGING", width / 2, dashY - 12, 11);
+  if (state.runMode === "daily") {
+    dimText(ctx, `★ DAILY CHALLENGE · ${state.dailyDate} · BEST ${state.dailyBest.toLocaleString("en-US")}`, width / 2, dashY - 32, 12, PALETTE.gold, "center", 700);
+  }
   const mx = width - 26;
   const my = 26;
   state.muteRect = { x: mx - 14, y: my - 14, w: 28, h: 28 };
@@ -1161,6 +1196,24 @@ function drawBanner(state) {
   }
   ctx.restore();
 }
+function drawModeButton(state, rect, title, sub, color) {
+  const ctx = state.ctx;
+  const m = state.input.mouse;
+  const hovered = m.x >= rect.x && m.x <= rect.x + rect.w && m.y >= rect.y && m.y <= rect.y + rect.h;
+  ctx.save();
+  ctx.shadowColor = color;
+  ctx.shadowBlur = hovered ? 26 : 10;
+  ctx.fillStyle = hovered ? "rgba(255, 214, 10, 0.16)" : "rgba(255,255,255,0.05)";
+  ctx.strokeStyle = color;
+  ctx.lineWidth = hovered ? 2.5 : 1.5;
+  ctx.beginPath();
+  ctx.rect(rect.x, rect.y, rect.w, rect.h);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+  glowText(ctx, title, rect.x + rect.w / 2, rect.y + 24, Math.min(18, Math.max(13, rect.w / 16)), "#ffffff", "center", 800, 10);
+  dimText(ctx, sub, rect.x + rect.w / 2, rect.y + 46, Math.min(12, Math.max(10, rect.w / 24)), color, "center", 600);
+}
 function drawStartScreen(state) {
   const ctx = state.ctx;
   const { width, height } = state;
@@ -1168,9 +1221,10 @@ function drawStartScreen(state) {
   ctx.fillStyle = "rgba(4, 6, 15, 0.45)";
   ctx.fillRect(0, 0, width, height);
   ctx.restore();
-  const cy = height * 0.34;
+  const compact = height < 740;
+  const cy = height * (compact ? 0.24 : 0.3);
   glowText(ctx, "VOIDLIGHT", width / 2, cy, Math.min(84, width * 0.09), PALETTE.player, "center", 900, 30);
-  glowText(ctx, "A NEON ARENA SURVIVAL SHOOTER", width / 2, cy + 58, 17, PALETTE.gold, "center", 600, 8);
+  glowText(ctx, "A NEON ARENA SURVIVAL SHOOTER", width / 2, cy + 54, 17, PALETTE.gold, "center", 600, 8);
   const rows = [
     ["MOVE", "WASD  /  ARROWS"],
     ["AIM + FIRE", "MOUSE  —  HOLD LEFT CLICK"],
@@ -1178,20 +1232,35 @@ function drawStartScreen(state) {
     ["PAUSE", "P  /  ESC"],
     ["MUTE", "M"]
   ];
-  const startY = cy + 118;
+  const rowH = compact ? 25 : 30;
+  const startY = cy + (compact ? 96 : 112);
   rows.forEach((row, i) => {
-    const y = startY + i * 30;
+    const y = startY + i * rowH;
     dimText(ctx, row[0], width / 2 - 170, y, 14, PALETTE.dimText, "left", 700);
     dimText(ctx, row[1], width / 2 - 40, y, 14, PALETTE.text, "left", 400);
   });
-  const blink = Math.floor(state.time * 1.6) % 2 === 0;
-  if (blink) {
-    glowText(ctx, "CLICK OR PRESS ENTER TO START", width / 2, startY + rows.length * 30 + 34, 18, "#ffffff", "center", 700, 12);
-  }
+  const today = dailyDateKey();
+  const todayBest = loadDailyBest(today);
+  const btnW = Math.min(300, width * 0.44);
+  const btnH = 62;
+  const gap = 18;
+  const btnY = startY + rows.length * rowH + 16;
+  state.endlessRect = { x: width / 2 - btnW - gap / 2, y: btnY, w: btnW, h: btnH };
+  state.dailyRect = { x: width / 2 + gap / 2, y: btnY, w: btnW, h: btnH };
+  const narrow = btnW < 240;
+  drawModeButton(state, state.endlessRect, "▶  ENDLESS RUN", narrow ? "random waves" : "ENTER · random waves every run", PALETTE.player);
+  drawModeButton(state, state.dailyRect, "★  DAILY CHALLENGE",
+    narrow
+      ? (todayBest > 0 ? `${today} · best ${todayBest.toLocaleString("en-US")}` : `${today} · UTC`)
+      : (todayBest > 0 ? `${today} (UTC) · your best ${todayBest.toLocaleString("en-US")}` : `${today} (UTC) · same waves for everyone`),
+    PALETTE.gold);
+  const belowY = btnY + btnH + 30;
   if (state.best > 0) {
-    dimText(ctx, `BEST SCORE  ${state.best.toLocaleString("en-US")}`, width / 2, startY + rows.length * 30 + 66, 14, PALETTE.gold);
+    dimText(ctx, `BEST SCORE  ${state.best.toLocaleString("en-US")}   ·   PRESS D FOR DAILY`, width / 2, belowY, 14, PALETTE.gold);
+  } else {
+    dimText(ctx, "PRESS D FOR DAILY CHALLENGE", width / 2, belowY, 13, PALETTE.dimText);
   }
-  dimText(ctx, "Survive the waves. Chain kills for combos. Beat the VOIDWARDEN every 5th wave.", width / 2, height - 34, 13);
+  dimText(ctx, "Survive the waves. Chain kills for combos. Beat the VOIDWARDEN every 5th wave.", width / 2, height - 30, 13);
 }
 function drawPauseScreen(state) {
   const ctx = state.ctx;
@@ -1203,6 +1272,9 @@ function drawPauseScreen(state) {
   glowText(ctx, "PAUSED", width / 2, height / 2 - 30, 46, "#ffffff", "center", 800, 18);
   dimText(ctx, "P / ESC — RESUME      R — RESTART", width / 2, height / 2 + 24, 15);
   dimText(ctx, `WAVE ${state.wave}   ·   SCORE ${state.score.toLocaleString("en-US")}`, width / 2, height / 2 + 56, 14, PALETTE.gold);
+  if (state.runMode === "daily") {
+    dimText(ctx, `★ DAILY CHALLENGE · ${state.dailyDate}`, width / 2, height / 2 + 84, 13, PALETTE.gold, "center", 700);
+  }
 }
 function drawUpgradeScreen(state) {
   const ctx = state.ctx;
@@ -1258,18 +1330,23 @@ function drawGameOverScreen(state) {
     ["ENEMIES DESTROYED", String(state.kills)],
     ["BEST SCORE", state.best.toLocaleString("en-US")]
   ];
+  if (state.runMode === "daily") {
+    stats.push([`DAILY BEST · ${state.dailyDate}`, state.dailyBest.toLocaleString("en-US")]);
+  }
   const startY = cy + 96;
   stats.forEach((row, i) => {
     const y = startY + i * 30;
     dimText(ctx, row[0], width / 2 - 150, y, 15, PALETTE.dimText, "left", 700);
     dimText(ctx, row[1], width / 2 + 150, y, 15, "#ffffff", "right", 700);
   });
-  if (state.newBest) {
+  if (state.runMode === "daily" && state.newDailyBest) {
+    glowText(ctx, "★ NEW DAILY BEST ★", width / 2, startY + stats.length * 30 + 18, 18, PALETTE.gold, "center", 800, 12);
+  } else if (state.newBest) {
     glowText(ctx, "★ NEW BEST SCORE ★", width / 2, startY + stats.length * 30 + 18, 18, PALETTE.gold, "center", 800, 12);
   }
   const blink = Math.floor(state.time * 1.6) % 2 === 0;
   if (blink) {
-    glowText(ctx, "PRESS R OR CLICK TO RETRY", width / 2, startY + stats.length * 30 + 56, 17, "#ffffff", "center", 700, 10);
+    glowText(ctx, state.runMode === "daily" ? "PRESS R TO RETRY DAILY · D FOR DAILY · CLICK TO RETRY" : "PRESS R OR CLICK TO RETRY · D FOR DAILY", width / 2, startY + stats.length * 30 + 56, 16, "#ffffff", "center", 700, 10);
   }
 }
 function drawFrame(state) {
@@ -1278,7 +1355,7 @@ function drawFrame(state) {
   ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
   if (state.shake > 0.01) {
     const mag = state.shake * state.shake * 14;
-    ctx.translate((state.rng() * 2 - 1) * mag, (state.rng() * 2 - 1) * mag);
+    ctx.translate((state.fxRng() * 2 - 1) * mag, (state.fxRng() * 2 - 1) * mag);
   }
   if (state.backdrop) {
     ctx.drawImage(state.backdrop, 0, 0, state.width, state.height);
@@ -1426,11 +1503,11 @@ function updatePlayer(state, dt) {
       kind: "trail",
       x: backX,
       y: backY,
-      vx: -p.vx * 0.08 + range(state.rng, -20, 20),
-      vy: -p.vy * 0.08 + range(state.rng, -20, 20),
+      vx: -p.vx * 0.08 + range(state.fxRng, -20, 20),
+      vy: -p.vy * 0.08 + range(state.fxRng, -20, 20),
       life: 0.3,
       maxLife: 0.3,
-      size: range(state.rng, 2, 4),
+      size: range(state.fxRng, 2, 4),
       color: PALETTE.player,
       drag: 0.94
     });
@@ -1931,7 +2008,7 @@ function startWave(state, waveNumber) {
     addBanner2(state, `WAVE ${waveNumber}`, "SOMETHING HUGE APPROACHES");
     state.audio.bossAlarm();
   } else {
-    addBanner2(state, `WAVE ${waveNumber}`, waveNumber === 1 ? "SURVIVE THE VOID" : "");
+    addBanner2(state, `WAVE ${waveNumber}`, waveNumber === 1 ? (state.runMode === "daily" ? `DAILY ${state.dailyDate} — SAME WAVES FOR EVERYONE` : "SURVIVE THE VOID") : "");
   }
 }
 function buildQueue(state, waveNumber) {
@@ -2008,6 +2085,7 @@ function placeEnemy(state, rng, type, fx, fy) {
 function applyShot(state, kind, seed) {
   const rng = mulberry32(seed || 1);
   state.rng = rng;
+  state.fxRng = mulberry32((seed || 1) ^ 2654435769);
   state.time = 12.5;
   state.shotMode = kind;
   state.banner = null;
@@ -2177,6 +2255,13 @@ var state = {
   prevMode: "playing",
   time: 0,
   rng: mulberry32(Math.random() * 2147483647 | 0),
+  fxRng: mulberry32(Math.random() * 2147483647 | 0),
+  runMode: "endless",
+  dailyDate: null,
+  dailyBest: 0,
+  newDailyBest: false,
+  endlessRect: null,
+  dailyRect: null,
   input: createInput(canvas),
   audio: createAudio(),
   player: null,
@@ -2222,14 +2307,14 @@ function makeStars() {
   const count = Math.floor(state.width * state.height / 9000);
   for (let i = 0;i < count; i += 1) {
     state.stars.push({
-      x: state.rng() * state.width,
-      y: state.rng() * state.height,
-      size: state.rng() < 0.85 ? 1 : 2,
-      speed: 4 + state.rng() * 12,
-      drift: (state.rng() - 0.5) * 6,
-      brightness: 0.4 + state.rng() * 0.6,
-      twinkle: state.rng() * Math.PI * 2,
-      twinkleSpeed: 1 + state.rng() * 2
+      x: state.fxRng() * state.width,
+      y: state.fxRng() * state.height,
+      size: state.fxRng() < 0.85 ? 1 : 2,
+      speed: 4 + state.fxRng() * 12,
+      drift: (state.fxRng() - 0.5) * 6,
+      brightness: 0.4 + state.fxRng() * 0.6,
+      twinkle: state.fxRng() * Math.PI * 2,
+      twinkleSpeed: 1 + state.fxRng() * 2
     });
   }
 }
@@ -2238,9 +2323,9 @@ function makeNebulae() {
   state.nebulae = [];
   for (let i = 0;i < 5; i += 1) {
     state.nebulae.push({
-      x: state.rng() * state.width,
-      y: state.rng() * state.height,
-      r: 180 + state.rng() * 220,
+      x: state.fxRng() * state.width,
+      y: state.fxRng() * state.height,
+      r: 180 + state.fxRng() * 220,
       color: colors[i % colors.length]
     });
   }
@@ -2259,7 +2344,17 @@ window.addEventListener("resize", resize);
 resize();
 state.input.mouse.x = state.width / 2;
 state.input.mouse.y = state.height / 2 - 120;
-function startGame() {
+function startGame(runMode) {
+  state.runMode = runMode === "daily" ? "daily" : "endless";
+  if (state.runMode === "daily") {
+    state.dailyDate = dailyDateKey();
+    state.dailyBest = loadDailyBest(state.dailyDate);
+    state.rng = mulberry32(dailySeedFor(state.dailyDate));
+  } else {
+    state.dailyDate = null;
+    state.rng = mulberry32(Math.random() * 2147483647 | 0);
+  }
+  state.newDailyBest = false;
   state.player = createPlayer(state);
   state.bullets = [];
   state.enemyBullets = [];
@@ -2285,10 +2380,18 @@ function startGame() {
   state.audio.startMusic();
   state.audio.start();
   startWave(state, 1);
-  announceStatus("Game started. Wave 1.");
+  announceStatus(state.runMode === "daily" ? `Daily challenge ${state.dailyDate} started. Wave 1.` : "Game started. Wave 1.");
 }
 function gameOver() {
   state.mode = "gameover";
+  state.newDailyBest = false;
+  if (state.runMode === "daily" && state.dailyDate) {
+    if (state.score > state.dailyBest) {
+      state.dailyBest = state.score;
+      state.newDailyBest = true;
+      saveDailyBest(state.dailyDate, state.dailyBest);
+    }
+  }
   state.newBest = state.score > state.best;
   if (state.newBest) {
     state.best = state.score;
@@ -2298,7 +2401,7 @@ function gameOver() {
   }
   state.audio.gameOver();
   state.audio.stopMusic();
-  announceStatus(`Game over. Score ${state.score}, wave ${state.wave}.`);
+  announceStatus(state.runMode === "daily" ? `Daily challenge over. Score ${state.score}, wave ${state.wave}, daily best ${state.dailyBest}.` : `Game over. Score ${state.score}, wave ${state.wave}.`);
 }
 function announceStatus(text) {
   if (statusEl)
@@ -2381,8 +2484,18 @@ function handleInput() {
     }
   }
   if (state.mode === "start") {
-    if (input.wasPressed("Enter") || input.clicked)
-      startGame();
+    if (input.wasPressed("KeyD")) {
+      startGame("daily");
+    } else if (input.clicked && state.dailyRect) {
+      const c = input.clicked;
+      const r = state.dailyRect;
+      if (c.x >= r.x && c.x <= r.x + r.w && c.y >= r.y && c.y <= r.y + r.h)
+        startGame("daily");
+      else
+        startGame("endless");
+    } else if (input.wasPressed("Enter")) {
+      startGame("endless");
+    }
     return;
   }
   if (state.mode === "playing") {
@@ -2398,7 +2511,7 @@ function handleInput() {
       state.mode = state.prevMode;
       announceStatus("Resumed.");
     } else if (input.wasPressed("KeyR")) {
-      startGame();
+      startGame(state.runMode);
     }
     return;
   }
@@ -2422,8 +2535,10 @@ function handleInput() {
     return;
   }
   if (state.mode === "gameover") {
-    if (input.wasPressed("KeyR") || input.wasPressed("Enter") || input.clicked)
-      startGame();
+    if (input.wasPressed("KeyD"))
+      startGame("daily");
+    else if (input.wasPressed("KeyR") || input.wasPressed("Enter") || input.clicked)
+      startGame(state.runMode);
   }
 }
 window.addEventListener("blur", () => {
@@ -2468,8 +2583,18 @@ if (shot === "start" || shot === "play" || shot === "end") {
 window.VOIDLIGHT = {
   state,
   startGame,
+  startDaily: () => startGame("daily"),
+  dailyDateKey,
+  dailySeedFor,
   damagePlayer: (n) => damagePlayer(state, n)
 };
+if (params.get("daily") === "1" && !shot) {
+  // Deep link: ?daily=1 jumps straight into today's challenge.
+  state.mode = "start";
+  const startFromLink = () => startGame("daily");
+  window.addEventListener("pointerdown", startFromLink, { once: true });
+  window.addEventListener("keydown", startFromLink, { once: true });
+}
 </script>
 <script>
 // VOIDLIGHT 单文件版：触屏双摇杆（左移右瞄准开火），不改动原版游戏代码。
