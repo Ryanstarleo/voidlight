@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>VOIDLIGHT — 霓虹竞技场生存战</title>
+<title>VOIDLIGHT 🎄 Christmas — 霓虹竞技场生存战</title>
 <meta name="description" content="VOIDLIGHT is a neon twin-stick arena survival game in your browser. Play endless mode, or take the Daily Challenge: the same seeded waves for everyone, every day.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2304060f'/%3E%3Cpolygon points='16,4 26,16 16,28 6,16' fill='none' stroke='%2322d3ee' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%2322d3ee'/%3E%3C/svg%3E">
 <style>
@@ -2719,6 +2719,121 @@ if (params.get("daily") === "1" && !shot) {
     }, { passive: false });
   }
   hook();
+})();
+</script>
+
+<script>
+// VOIDLIGHT Christmas event (v1.1.0): seasonal overlay only — snow, string lights,
+// Santa hats on enemies/player, festive banner. Purely cosmetic: it never touches
+// gameplay state (positions, hp, score, spawns). Toggle with the 🎄 button or key C.
+// Auto-on during December or with ?xmas=1; the player's toggle choice is remembered.
+(function () {
+  var KEY = "voidlight-xmas";
+  var params = new URLSearchParams(window.location.search);
+  var stored = null;
+  try { stored = localStorage.getItem(KEY); } catch (e) {}
+  var on = params.get("xmas") === "1" ? true
+    : params.get("xmas") === "0" ? false
+    : stored !== null ? stored === "1"
+    : new Date().getMonth() === 11; // December
+
+  var cv = document.createElement("canvas");
+  cv.id = "xmas-overlay";
+  cv.style.cssText = "position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:40";
+  document.body.appendChild(cv);
+  var ctx = cv.getContext("2d");
+
+  var btn = document.createElement("button");
+  btn.id = "xmas-toggle";
+  btn.type = "button";
+  btn.title = "Christmas mode (C)";
+  btn.style.cssText = "position:fixed;right:12px;bottom:12px;z-index:41;background:rgba(10,20,16,.72);color:#fff;border:1px solid rgba(255,215,106,.65);border-radius:999px;padding:6px 12px;font:600 13px system-ui,sans-serif;cursor:pointer";
+  document.body.appendChild(btn);
+
+  var flakes = [];
+  function resize() {
+    cv.width = window.innerWidth; cv.height = window.innerHeight;
+    var n = Math.min(160, Math.floor(cv.width * cv.height / 11000));
+    flakes = [];
+    for (var i = 0; i < n; i++) flakes.push({
+      x: Math.random() * cv.width, y: Math.random() * cv.height,
+      r: 1 + Math.random() * 2.6, vy: 22 + Math.random() * 46,
+      sway: Math.random() * Math.PI * 2, vs: 0.6 + Math.random() * 1.4
+    });
+  }
+  window.addEventListener("resize", resize); resize();
+
+  function label() { btn.textContent = on ? "🎄 Christmas ON" : "🎄 Christmas OFF"; }
+  function setOn(v) {
+    on = v; label();
+    try { localStorage.setItem(KEY, on ? "1" : "0"); } catch (e) {}
+    if (!on) ctx.clearRect(0, 0, cv.width, cv.height);
+  }
+  btn.addEventListener("click", function (e) { e.stopPropagation(); setOn(!on); });
+  window.addEventListener("keydown", function (e) { if (e.code === "KeyC") setOn(!on); });
+  label();
+
+  var LIGHTS = ["#ff3b30", "#ffd60a", "#34d399", "#38bdf8", "#e879f9"];
+  function hat(x, y, r, tilt) {
+    ctx.save(); ctx.translate(x, y - r * 0.82); ctx.rotate(tilt || -0.28);
+    ctx.beginPath(); // red cone
+    ctx.moveTo(-r * 0.72, 0); ctx.quadraticCurveTo(0, -r * 1.5, r * 0.95, -r * 0.55);
+    ctx.quadraticCurveTo(r * 0.3, -r * 0.28, r * 0.72, 0); ctx.closePath();
+    ctx.fillStyle = "#e11d48"; ctx.shadowColor = "#e11d48"; ctx.shadowBlur = 8; ctx.fill();
+    ctx.shadowBlur = 0; ctx.fillStyle = "#ffffff"; // brim + pompom
+    ctx.beginPath(); ctx.ellipse(0, 0, r * 0.78, r * 0.22, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(r * 0.95, -r * 0.55, r * 0.26, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  var last = performance.now();
+  function frame(now) {
+    requestAnimationFrame(frame);
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (!on) return;
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    var t = now / 1000, st = window.VOIDLIGHT && window.VOIDLIGHT.state;
+
+    // string lights across the top
+    var gap = 46;
+    for (var x = gap / 2, i = 0; x < cv.width; x += gap, i++) {
+      var sag = 14 + 8 * Math.sin(x / 130);
+      ctx.strokeStyle = "rgba(255,255,255,.18)"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x - gap / 2, 0); ctx.quadraticCurveTo(x, sag + 8, x + gap / 2, 0); ctx.stroke();
+      var c = LIGHTS[i % LIGHTS.length], tw = 0.55 + 0.45 * Math.sin(t * 3 + i * 1.7);
+      ctx.save(); ctx.globalAlpha = tw; ctx.fillStyle = c; ctx.shadowColor = c; ctx.shadowBlur = 12;
+      ctx.beginPath(); ctx.arc(x, sag + 4, 4, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    }
+
+    // Santa hats (cosmetic, read-only)
+    if (st) {
+      if (st.enemies) for (var j = 0; j < st.enemies.length; j++) {
+        var e = st.enemies[j]; hat(e.x, e.y, Math.max(10, e.radius), Math.sin(t * 2 + j) * 0.12 - 0.2);
+      }
+      if (st.player && st.player.alive && st.mode !== "start") hat(st.player.x, st.player.y, 15, -0.2);
+    }
+
+    // snow
+    ctx.fillStyle = "rgba(255,255,255,.9)";
+    for (var k = 0; k < flakes.length; k++) {
+      var f = flakes[k];
+      f.y += f.vy * dt; f.sway += f.vs * dt; f.x += Math.sin(f.sway) * 14 * dt;
+      if (f.y > cv.height + 4) { f.y = -4; f.x = Math.random() * cv.width; }
+      if (f.x > cv.width + 4) f.x = -4; if (f.x < -4) f.x = cv.width + 4;
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // seasonal banner on the start screen
+    if (st && st.mode === "start") {
+      ctx.save(); ctx.textAlign = "center";
+      ctx.font = "800 " + Math.max(15, Math.min(22, cv.width * 0.022)) + "px system-ui,sans-serif";
+      ctx.fillStyle = "#ffd60a"; ctx.shadowColor = "#ff3b30"; ctx.shadowBlur = 14;
+      ctx.fillText("🎄 MERRY CHRISTMAS · 圣诞快乐 · メリークリスマス · 메리 크리스마스 🎄", cv.width / 2, 52);
+      ctx.restore();
+    }
+  }
+  requestAnimationFrame(frame);
+  window.VOIDLIGHT_XMAS = { isOn: function () { return on; }, setOn: setOn };
 })();
 </script>
 </body>
