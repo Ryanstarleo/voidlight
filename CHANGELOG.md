@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.1.0 — Christmas event (2026-12-18)
+
+- 🎄 Seasonal overlay: falling snow, twinkling string lights, Santa hats on enemies and the player, multilingual Christmas banner on the start screen
+- Auto-on during December (or `?xmas=1`); toggle anytime with the 🎄 button or key `C`, choice remembered in `localStorage`
+- Cosmetic only — no changes to gameplay, balance, spawns or scoring
+- README: multilingual introduction (English / 中文 / 日本語 / 한국어)
+
+
 All notable changes to VOIDLIGHT, newest first. Dates are commit dates from this repository's history.
 
 ## 2026-12-18
