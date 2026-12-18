@@ -13,6 +13,17 @@
 
 ![VOIDLIGHT cover](assets/cover.png)
 
+
+## 🌍 Introduction · 介绍 · 紹介 · 소개
+
+**English** — VOIDLIGHT is a neon twin-stick arena survival shooter in a single HTML file: no install, no dependencies, plays in any modern browser on desktop or mobile. Move with WASD, aim with the mouse (or dual virtual sticks on touch), chain combos, draft an upgrade after every wave, and face a boss every 10 waves. The Daily Challenge seeds identical waves for every player each UTC day, so scores are directly comparable. **🎄 v1.1.0 Christmas event:** falling snow, string lights, Santa hats on every enemy — auto-on in December, toggle anytime with the 🎄 button or key `C` (or `?xmas=1` / `?xmas=0`). Purely cosmetic; gameplay is untouched.
+
+**中文** — VOIDLIGHT 是一款霓虹双摇杆竞技场生存射击游戏，全部装在一个 HTML 文件里：免安装、零依赖，桌面和手机浏览器打开就能玩。WASD 移动、鼠标瞄准射击（触屏是双虚拟摇杆），连击攒倍率，每波结束三选一升级，每 10 波打一次 Boss。每日挑战按 UTC 日期生成种子，同一天所有人面对完全相同的波次，分数可以直接比。**🎄 v1.1.0 圣诞活动：** 下雪、彩灯串、每个敌人戴圣诞帽——12 月自动开启，也可随时点 🎄 按钮或按 `C` 键开关（或用 `?xmas=1` / `?xmas=0`）。纯装饰，不影响玩法。
+
+**日本語** — VOIDLIGHT は、単一の HTML ファイルで動くネオン・ツインスティック式アリーナ・サバイバル・シューターです。インストール不要・依存関係なしで、PC でもスマホでもブラウザですぐ遊べます。WASD で移動、マウスで照準・射撃（タッチではデュアル仮想スティック）、コンボをつなぎ、ウェーブごとにアップグレードを選び、10 ウェーブごとにボスと戦います。デイリーチャレンジは UTC 日付シードで全プレイヤー共通のウェーブになるため、スコアを直接比較できます。**🎄 v1.1.0 クリスマスイベント：** 雪、イルミネーション、全ての敵にサンタ帽——12 月は自動で有効、🎄 ボタンか `C` キーでいつでも切替可能（`?xmas=1` / `?xmas=0` も可）。見た目だけの演出で、ゲームプレイには影響しません。
+
+**한국어** — VOIDLIGHT는 단일 HTML 파일로 실행되는 네온 트윈스틱 아레나 서바이벌 슈터입니다. 설치도 의존성도 없이 데스크톱과 모바일 브라우저에서 바로 플레이할 수 있습니다. WASD로 이동하고 마우스로 조준·사격하며(터치에서는 듀얼 가상 스틱), 콤보를 이어가고, 웨이브마다 업그레이드를 고르고, 10웨이브마다 보스와 맞붙습니다. 데일리 챌린지는 UTC 날짜 시드로 모든 플레이어에게 동일한 웨이브를 제공해 점수를 직접 비교할 수 있습니다. **🎄 v1.1.0 크리스마스 이벤트:** 눈, 전구 장식, 모든 적에게 산타 모자 — 12월에는 자동 활성화되며 🎄 버튼이나 `C` 키로 언제든 켜고 끌 수 있습니다(`?xmas=1` / `?xmas=0` 가능). 순수 연출이며 게임플레이에는 영향을 주지 않습니다.
+
 ## ▶ Play
 
 **https://ryanstarleo.github.io/voidlight** — desktop and mobile, no install.
@@ -42,6 +53,7 @@ You are a lone light in a dark arena. Waves of void creatures close in from ever
 - **Upgrade draft** — choose between damage, fire rate, speed, multishot and more after each wave
 - **Combo scoring** — aggressive play is rewarded with score multipliers
 - **Zero-dependency single file** — the whole game is `index.html` (~86 KB): Canvas rendering, WebAudio sound, no frameworks, no build tooling, no network calls
+- **🎄 Christmas event (v1.1.0)** — snow, string lights and Santa hats; auto-on in December, toggle with 🎄 / `C`, cosmetic only
 - **Runs anywhere** — any modern browser; responsive portrait/landscape layouts
 
 ## How to run locally
