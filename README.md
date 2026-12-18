@@ -13,6 +13,8 @@
 
 ![VOIDLIGHT cover](assets/cover.png)
 
+![VOIDLIGHT Christmas event](assets/christmas.png)
+
 
 ## 🌍 Introduction · 介绍 · 紹介 · 소개
 
