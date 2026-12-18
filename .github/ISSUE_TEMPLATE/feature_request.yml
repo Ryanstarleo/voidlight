@@ -1,0 +1,16 @@
+name: Feature request
+description: Suggest an enemy, upgrade, mode or accessibility improvement
+title: "[Feature] "
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: What should change, and why would it make runs better?
+    validations:
+      required: true
+  - type: textarea
+    id: fit
+    attributes:
+      label: How does it fit the single-file, zero-dependency design?
