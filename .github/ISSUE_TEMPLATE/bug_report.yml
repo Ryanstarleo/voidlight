@@ -1,0 +1,28 @@
+name: Bug report
+description: Something broke in the arena
+title: "[Bug] "
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: input
+    id: wave
+    attributes:
+      label: Wave number / mode
+      placeholder: "e.g. Endless wave 7, or Daily Challenge"
+  - type: input
+    id: env
+    attributes:
+      label: Browser, device, orientation
+      placeholder: "e.g. Chrome 131, iPhone, portrait"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
